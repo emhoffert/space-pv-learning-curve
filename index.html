@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Space PV Learning Curve</title>
+    <!-- Theme for this deployment: "standalone" or "ssl". ?theme= overrides it. -->
+    <meta name="app-theme" content="standalone" />
+    <script>
+      (() => {
+        const requested = new URLSearchParams(location.search).get('theme');
+        const deployed = document.querySelector('meta[name="app-theme"]').content;
+        const theme = ['standalone', 'ssl'].includes(requested) ? requested : deployed;
+        document.documentElement.dataset.theme = theme;
+        if (theme === 'ssl') {
+          const fonts = document.createElement('link');
+          fonts.rel = 'stylesheet';
+          fonts.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap';
+          document.head.append(fonts);
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="theme-ssl.css" />
+  </head>
+  <body>
+    <!-- Institutional shell, shown only by the Stanford SSL theme. Placeholder mark: no Stanford logos. -->
+    <div class="inst-header">
+      <div class="wordmark"><span class="mark" aria-hidden="true">LAB<br />MARK</span>Sustainable Solutions Lab</div>
+      <nav class="inst-nav" aria-label="Lab sections (placeholder)"><span>Research</span><span>People</span><span>Publications</span><span class="on">Tools</span><span>News</span></nav>
+      <span class="burger" aria-hidden="true">☰</span>
+    </div>
+    <main>
+      <header>
+        <p class="eyebrow">Tools · Space energy economics</p>
+        <h1>Space PV Learning Curve Simulator</h1>
+        <details id="about" class="about">
+          <summary>About the model (Wright's Law)</summary>
+          <p class="lede">
+            Wright's Law: each time cumulative Space-PV production doubles, the modeled <strong>recurring</strong>
+            manufacturing cost per watt falls by the learning rate. <code>C(Q) = C₀ × (Q/Q₀)<sup>b</sup></code>, where
+            <code>b = log₂(1 − learning rate)</code>, Q is cumulative production (MW) and the curve starts at Q₀. Recurring
+            cost excludes R&amp;D and other sunk development costs.
+          </p>
+          <p class="lede">
+            The starting cost ($7/W) and starting production (200 MW) are editable scenario assumptions, not a verified
+            industry cost or a measured global total. Cost per kg uses a fixed specific power of 250 W/kg, a
+            module/blanket-level engineering assumption (not SpaceX's 250 W/m² area figure); it is not a second
+            learning curve. Production scenarios count satellite-equivalents at ≈210 kW of Space PV each (SpaceX
+            Starmind AI1 solar array) against the FCC's deployment milestones for a 1,000,000-satellite constellation.
+            Sources are listed in the project README.
+          </p>
+        </details>
+      </header>
+
+      <section class="chart-panel" aria-label="Learning curve">
+        <div class="chart-head">
+          <p class="chart-title">Modeled recurring PV cost <span class="muted" id="chart-units"></span></p>
+          <div class="seg" role="group" aria-label="Axis scale">
+            <button id="scale-linear" type="button" aria-pressed="false">Linear</button>
+            <button id="scale-log" type="button" aria-pressed="true">Log–log</button>
+          </div>
+        </div>
+        <svg id="chart" role="img" aria-label="Modeled recurring Space-PV cost per watt, and the equivalent cost per kilogram, versus cumulative production"></svg>
+
+        <div class="headline">
+          <div class="headline-main">
+            <p class="headline-label" id="per-kg-label">Modeled cost</p>
+            <p class="headline-value" id="per-kg"></p>
+          </div>
+          <p class="milestone-strip" id="milestone-strip"></p>
+        </div>
+        <!-- Mobile only: points to the Go deeper cards further down the page. -->
+        <a id="go-deeper-link" class="go-deeper-link" href="#deeper-heading">
+          <span class="go-deeper-title">Go deeper <span aria-hidden="true">↓</span></span>
+          <span class="go-deeper-preview">When could we reach a cost? · How sure is this?</span>
+        </a>
+        <details id="chart-help" class="disclosure">
+          <summary>How to read this chart</summary>
+          <p class="note">
+            Dots mark each doubling of cumulative production from the starting point (200 MW, 400 MW, 800 MW, …). The
+            right axis shows the same cost per kilogram at the specific power assumed; the top axis shows the modeled
+            year each level of production is reached under the selected production scenario.<span id="target-note" hidden>
+            The dashed line is the target cost; the shaded area is the gap above it until the target is first met.</span>
+          </p>
+        </details>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="core" id="core" data-collapsed="true" aria-labelledby="core-heading">
+        <h2 class="section-title" id="core-heading">How does cost fall?</h2>
+        <div class="field">
+          <label for="lr-range">PV cost learning rate (%)</label>
+          <div class="paired">
+            <input id="lr-range" type="range" min="0" max="50" step="0.1" />
+            <input id="lr-number" type="number" min="0" max="50" step="0.1" aria-label="PV cost learning rate (%)" />
+          </div>
+        </div>
+        <div class="more-inputs-row">
+          <button id="more-inputs-toggle" class="linkbtn" type="button" aria-expanded="false" aria-controls="more-inputs">Starting cost, production shown, reset</button>
+          <span class="muted small" id="more-inputs-summary"></span>
+        </div>
+        <div id="more-inputs" class="more-inputs">
+          <div class="field">
+            <label for="starting-cost">Starting recurring cost, C₀ ($/W)</label>
+            <input id="starting-cost" type="number" min="0" step="any" />
+          </div>
+          <div class="field">
+            <label for="doublings">
+              Cumulative production shown: <output id="doublings-value" for="doublings"></output>
+            </label>
+            <input id="doublings" type="range" min="3" max="14" step="1" />
+          </div>
+          <details id="model-details" class="disclosure">
+            <summary>Model details</summary>
+            <div class="field">
+              <label for="q0">Starting cumulative production, Q₀ (MW)</label>
+              <input id="q0" type="number" min="10" max="10000" step="any" />
+            </div>
+            <div class="field">
+              <label for="specific-power">Specific power (W/kg, fixed)</label>
+              <input id="specific-power" type="number" min="50" max="1000" step="any" />
+            </div>
+            <dl class="readouts">
+              <div><dt>Progress ratio</dt><dd id="progress-ratio"></dd></div>
+              <div><dt>Exponent b</dt><dd id="exponent"></dd></div>
+              <div><dt id="final-label">Cost at end of range</dt><dd id="final-cost"></dd></div>
+              <div><dt>Reduction from start</dt><dd id="reduction"></dd></div>
+            </dl>
+            <p class="note">
+              $7/W and 200 MW are editable scenario assumptions: an effective-experience starting point, not a measured
+              total. 250 W/kg is a module/blanket-level assumption (cells, cover glass, interconnects, substrate; excludes
+              structure, deployment and power management) and does not learn.
+            </p>
+          </details>
+          <button id="reset" type="button">Reset to defaults</button>
+        </div>
+      </section>
+
+      <aside class="deeper" aria-labelledby="deeper-heading">
+        <h2 class="section-title" id="deeper-heading" tabindex="-1">Go deeper</h2>
+        <div class="cards">
+          <button id="when-card" class="acard when" type="button" data-state="add" aria-expanded="false" aria-controls="when-editor">
+            <span class="card-add"><span class="plus">+ When?</span> <span class="promise">Pick a target cost and see roughly when it's reached</span></span>
+            <span class="card-result"><span class="card-k"></span> <span class="card-v"></span> <span class="card-sub"></span></span>
+            <span class="card-error">Check input</span>
+          </button>
+          <button id="sure-card" class="acard sure" type="button" data-state="add" aria-expanded="false" aria-controls="sure-editor">
+            <span class="card-add"><span class="plus">+ How sure?</span> <span class="promise">See the chance of hitting it if learning is uncertain</span></span>
+            <span class="card-result"><span class="card-k"></span> <span class="card-v"></span> <span class="card-sub"></span></span>
+            <span class="card-error">Check input</span>
+          </button>
+        </div>
+
+        <section class="editor when" id="when-editor" aria-labelledby="when-heading" hidden>
+          <div class="editor-head">
+            <h2 id="when-heading" tabindex="-1">When could we reach a cost?</h2>
+            <label class="switch"><input id="show-target" type="checkbox" aria-label="On: When could we reach a cost?" />On</label>
+          </div>
+          <div class="field" id="target-field">
+            <label for="target-cost">Target cost ($/W)</label>
+            <input id="target-cost" type="number" min="0" step="any" />
+          </div>
+          <dl class="readouts when-result">
+            <div><dt>Target cost</dt><dd id="target-readout"></dd></div>
+            <div><dt>Target first achieved</dt><dd id="target-q"></dd></div>
+            <div><dt>Modeled date</dt><dd id="target-date"></dd></div>
+          </dl>
+          <table class="calendar-table" id="milestone-table">
+            <caption class="sr-only">Milestone progression</caption>
+            <thead>
+              <tr><th scope="col">$/W</th><th scope="col">Cumulative</th><th scope="col">Modeled date</th></tr>
+            </thead>
+            <tbody id="calendar-rows"></tbody>
+          </table>
+          <div class="calendar-field" id="calendar-field">
+            <div class="cadence-row">
+              <span><strong id="cadence-summary"></strong></span>
+              <button id="cadence-change" class="linkbtn" type="button" aria-expanded="false" aria-controls="cadence-inputs">Change</button>
+            </div>
+            <div id="cadence-inputs" class="cadence-inputs" hidden>
+              <div class="field">
+                <label for="start-year">Start year</label>
+                <input id="start-year" type="number" min="2027" max="2040" step="1" />
+              </div>
+              <div class="field">
+                <label for="cadence-scenario">Production scenario</label>
+                <select id="cadence-scenario">
+                  <option value="conservative">Conservative</option>
+                  <option value="base">Base</option>
+                  <option value="aggressive">Aggressive</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="first-year-mw">First-year production (MW)</label>
+                <input id="first-year-mw" type="number" min="1" max="100000" step="any" />
+              </div>
+              <div class="field">
+                <label for="annual-growth">Annual growth (%)</label>
+                <input id="annual-growth" type="number" min="0" max="100" step="0.1" />
+              </div>
+            </div>
+            <dl class="assumptions">
+              <dt id="first-year"></dt><dd id="first-year-text"></dd>
+              <dt id="growth-year"></dt><dd id="growth-text"></dd>
+            </dl>
+            <p class="small muted">Modeled dates, not forecasts.</p>
+            <details id="calendar-details" class="disclosure">
+              <summary>Details</summary>
+              <p class="cadence-note">
+                <strong>Scenario basis:</strong> production is counted in satellite-equivalents at ≈210 kW of Space PV
+                each (SpaceX Starmind AI1 solar array). SpaceX says its Gigasat Factory is planned to produce thousands of
+                AI satellites starting as soon as late 2027, so the first production year is ahead of that stated start
+                and of today's roughly 20–40 MW a year of space-PV production.
+              </p>
+              <p class="cadence-note">
+                <strong>FCC milestones:</strong> the FCC's grant for SpaceX's 1,000,000-satellite Starmind constellation
+                (DA 26-1273) requires 10% (≈21 GW) by Nov 2035, 50% (≈105 GW) by Nov 2038 and 100% (≈210 GW) by Nov 2040.
+                Base tracks those milestones closely; Aggressive beats them by about 2.5–3 years; Conservative falls well
+                short.
+              </p>
+              <p class="note">
+                <strong>These are modeled dates</strong>, the result of the selected learning rate and production
+                scenario. They are not forecasts. Growth is uncapped: by ≈200 GW the scenarios imply roughly 250,000
+                (Conservative), 310,000 (Base) and 400,000 (Aggressive) satellite-equivalents a year.<span id="calendar-mc-note" hidden>
+                With uncertainty on, the dates use the expected learning rate; the uncertainty bands are not reflected
+                in them.</span>
+              </p>
+            </details>
+          </div>
+          <details id="more-analysis" class="disclosure">
+            <summary>More analysis</summary>
+            <dl class="readouts">
+              <div><dt>Additional production needed</dt><dd id="target-additional"></dd></div>
+              <div class="target-subsidy"><dt>Modeled cost above target</dt><dd id="subsidy"></dd></div>
+            </dl>
+            <p class="note">
+              <strong>Modeled cost above target</strong> is the total paid above the target cost for all production from
+              the starting point until the target is reached: the integral of (modeled cost − target) over that
+              production. It is not an estimate of an economically optimal subsidy.
+            </p>
+          </details>
+        </section>
+
+        <section class="editor sure" id="sure-editor" aria-labelledby="sure-heading" hidden>
+          <div class="editor-head">
+            <h2 id="sure-heading" tabindex="-1">How sure is this?</h2>
+            <label class="switch"><input id="show-mc" type="checkbox" aria-label="On: How sure is this?" />On</label>
+          </div>
+          <div class="field" id="mc-field">
+            <label for="lr-sd">Learning-rate uncertainty (± percentage points, 1σ)</label>
+            <input id="lr-sd" type="number" min="0" max="20" step="0.1" aria-describedby="lr-sd-hint" />
+            <p class="hint" id="lr-sd-hint"></p>
+          </div>
+          <p class="mc-legend">
+            <span class="swatch median"></span> Median
+            <span class="swatch inner"></span> 25th–75th percentile
+            <span class="swatch outer"></span> 5th–95th percentile
+          </p>
+          <dl class="readouts">
+            <div class="mc-probability"><dt id="mc-prob-label">Probability of reaching the target</dt><dd id="mc-prob"></dd></div>
+          </dl>
+          <p class="small muted">Bands show 10,000 simulated learning rates. Dates use the expected rate.</p>
+          <details id="mc-details" class="disclosure">
+            <summary>Details</summary>
+            <p class="note">
+              <strong>Probabilities are conditional on the assumed probability model</strong>, not forecasts of real
+              costs. <span id="mc-runs">10,000</span> simulations each draw one learning rate from a normal distribution
+              centered on the expected learning rate (1σ = the uncertainty in percentage points) and truncated to the
+              valid 0%–100% range (0% ≤ LR &lt; 100%), and use it for the whole curve. Draws outside that range are
+              redrawn, never clamped. A fixed random seed makes the results reproducible. Because the distribution is
+              symmetric, the median closely tracks the single-learning-rate curve. All other readouts use the single
+              learning rate above.
+            </p>
+          </details>
+        </section>
+      </aside>
+    </main>
+    <footer class="inst-footer"><span>Prototype prepared for the Sustainable Solutions Lab · not an official Stanford page</span><span>Modeled costs and dates, not forecasts</span></footer>
+
+    <script>
+      // Development-only theme switch (localhost or ?dev=1). It changes the theme via ?theme=.
+      (() => {
+        const params = new URLSearchParams(location.search);
+        const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+        if (params.get('dev') === '0' || (!local && params.get('dev') !== '1')) return;
+        const bar = document.createElement('div');
+        bar.className = 'seg dev-theme';
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', 'Theme (development)');
+        bar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:10;background:var(--surface);box-shadow:0 2px 8px rgb(0 0 0 / 0.15)';
+        for (const [value, text] of [['standalone', 'Standalone'], ['ssl', 'Stanford SSL']]) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = text;
+          button.setAttribute('aria-pressed', String(document.documentElement.dataset.theme === value));
+          button.addEventListener('click', () => {
+            params.set('theme', value);
+            location.search = params.toString();
+          });
+          bar.append(button);
+        }
+        document.body.append(bar);
+      })();
+    </script>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
