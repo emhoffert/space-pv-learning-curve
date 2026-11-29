@@ -24,12 +24,12 @@ function el(name, attrs = {}, text) {
 // can't cause overlaps; without one (tests) they fall back to Launch's estimate of 7px a character.
 let measureSvg = null;
 const widthCache = new Map();
-function textWidth(text) {
+function textWidth(text, cls = 'target-label') {
   if (!measureSvg || typeof measureSvg.getBBox !== 'function') return text.length * 7;
   const font = getComputedStyle(measureSvg).fontFamily;
-  const key = font + '|' + text;
+  const key = font + '|' + cls + '|' + text;
   if (!widthCache.has(key)) {
-    const node = el('text', { class: 'target-label', x: -9999, y: -9999 }, text);
+    const node = el('text', { class: cls, x: -9999, y: -9999 }, text);
     measureSvg.append(node);
     widthCache.set(key, Math.ceil(node.getComputedTextLength()) || text.length * 7);
     node.remove();
@@ -212,14 +212,15 @@ export function renderChart(
 function calendarAxis(label, ticks, x, { plotLeft, plotRight, plotTop }, minGapPx) {
   const group = el('g', { class: 'axis calendar-axis' });
   group.append(el('line', { x1: plotLeft, x2: plotRight, y1: plotTop, y2: plotTop, class: 'axis-line' }));
-  const placed = thinYearLabels(
-    thinYearTicks(ticks.map((t) => ({ year: t.year, px: x(t.q) }))),
-    minGapPx,
+  const placed = placeYearLabels(
+    thinYearLabels(thinYearTicks(ticks.map((t) => ({ year: t.year, px: x(t.q) }))), minGapPx),
+    plotRight,
+    (text) => textWidth(text, 'tick-label'),
   );
   for (const t of placed) {
     group.append(el('line', { x1: t.px, x2: t.px, y1: plotTop - 6, y2: plotTop, class: 'axis-line' }));
     if (t.label) {
-      group.append(el('text', { x: t.px, y: plotTop - 10, 'text-anchor': 'middle', class: 'tick-label' }, t.label));
+      group.append(el('text', { x: t.x, y: plotTop - 10, 'text-anchor': t.anchor, class: 'tick-label' }, t.label));
     }
   }
   group.append(
@@ -231,13 +232,21 @@ function calendarAxis(label, ticks, x, { plotLeft, plotRight, plotTop }, minGapP
 // Drops year ticks that would sit closer than minGapPx to the last tick kept, so a very slow
 // cadence (one tick per launch or less) doesn't merge into a solid bar. ticks: [{ year, px }]
 // in ascending px. The first tick is always kept; well-spaced ticks pass through unchanged.
+// The final tick (the year at the right edge of the range) is always kept: if it is too close to
+// the last kept tick, that one gives way instead (never the first).
 export function thinYearTicks(ticks, minGapPx = 2) {
   let lastPx = null;
-  return ticks.filter(({ px }) => {
+  const kept = ticks.filter(({ px }) => {
     if (lastPx !== null && px - lastPx < minGapPx) return false;
     lastPx = px;
     return true;
   });
+  const final = ticks[ticks.length - 1];
+  if (final && kept[kept.length - 1] !== final) {
+    if (kept.length > 1 && final.px - kept[kept.length - 1].px < minGapPx) kept.pop();
+    kept.push(final);
+  }
+  return kept;
 }
 
 // Thins year labels so none collide. ticks: [{ year, px }] in ascending px. Returns every tick
@@ -248,12 +257,43 @@ export function thinYearTicks(ticks, minGapPx = 2) {
 export function thinYearLabels(ticks, minGapPx) {
   const fullYears = ticks.length > 1 && ticks[ticks.length - 1].year - ticks[0].year >= 100;
   let lastPx = null;
-  return ticks.map(({ year, px }) => {
+  const out = ticks.map(({ year, px }) => {
     if (lastPx !== null && px - lastPx < minGapPx) return { year, px, label: '' };
     const label = lastPx === null || fullYears ? String(year) : `'${String(year).slice(-2)}`;
     lastPx = px;
     return { year, px, label };
   });
+  // The final year (the right edge of the range) is always labelled. Interior labels crowding it
+  // give way; the first label never does, so in the degenerate case where the final tick sits
+  // within minGapPx of the first, the final one stays unlabelled.
+  const n = out.length;
+  if (n > 1 && !out[n - 1].label && out[n - 1].px - out[0].px >= minGapPx) {
+    const last = out[n - 1];
+    last.label = fullYears ? String(last.year) : `'${String(last.year).slice(-2)}`;
+    for (let i = n - 2; i > 0 && last.px - out[i].px < minGapPx; i--) out[i].label = '';
+  }
+  return out;
+}
+
+// Positions the year labels: centred on their ticks, except a final label that would cross the
+// plot's right edge, which is right-aligned to that edge so it can't clip or run into the right
+// axis. An interior label that the shifted final label would then crowd gives way (never the
+// first). width(label) gives a label's rendered width in px. Returns [{ year, px, label, x, anchor }].
+export function placeYearLabels(labelled, plotRight, width) {
+  const out = labelled.map((t) => ({ ...t, x: t.px, anchor: 'middle' }));
+  const last = out[out.length - 1];
+  if (!last?.label) return out;
+  const w = width(last.label);
+  if (last.px + w / 2 <= plotRight) return out;
+  last.x = plotRight;
+  last.anchor = 'end';
+  for (let i = out.length - 2; i > 0; i--) {
+    const t = out[i];
+    if (!t.label) continue;
+    if (t.px + width(t.label) / 2 > plotRight - w - 4) t.label = '';
+    else break;
+  }
+  return out;
 }
 
 // Shades the 5th–95th and 25th–75th percentile bands, outer band first so the inner one sits on top.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chartHeight, thinYearLabels, thinYearTicks } from '../src/ui/chart.js';
+import { chartHeight, thinYearLabels, thinYearTicks, placeYearLabels } from '../src/ui/chart.js';
 
 const labels = (out) => out.map((t) => t.label);
 
@@ -35,7 +35,8 @@ test('thinYearLabels blanks crowded labels but keeps every tick', () => {
     40,
   );
   assert.equal(out.length, 4);
-  assert.deepEqual(labels(out), ['2027', '', "'29", '']);
+  // The final year is always labelled; the crowded interior label before it gives way.
+  assert.deepEqual(labels(out), ['2027', '', '', "'30"]);
   assert.deepEqual(
     out.map((t) => t.year),
     [2027, 2028, 2029, 2030],
@@ -128,4 +129,43 @@ test('flat series pads the log domain; linear starts at 0', async () => {
   assert.deepEqual(costDomain([2, 2], true), [1, 4]);
   assert.deepEqual(costDomain([7, 0.75, 1], true), [0.75, 7]);
   assert.deepEqual(costDomain([7, 0.75], false), [0, 7]);
+});
+
+// v1.0.1: the year at the right edge of the production range must always be shown.
+test('final year tick: always labelled, crowded interior labels give way, the first is kept', () => {
+  // Conservative Log–log at desktop width: '47 used to be the last label although the range ends in 2048.
+  const ticks = [0, 40, 80, 120, 160, 180].map((px, i) => ({ year: 2043 + i, px }));
+  const out = thinYearLabels(ticks, 36);
+  assert.equal(out.at(-1).label, "'48");
+  const shown = out.filter((t) => t.label);
+  assert.equal(shown[0].label, '2043');
+  for (let i = 1; i < shown.length; i++) assert.ok(shown[i].px - shown[i - 1].px >= 36);
+  // Degenerate: the final tick sits within the gap of the first label; the first is preserved.
+  assert.deepEqual(labels(thinYearLabels([{ year: 2027, px: 0 }, { year: 2028, px: 10 }], 36)), ['2027', '']);
+});
+
+test('final year tick survives tick thinning', () => {
+  const ticks = [0, 1, 2, 3].map((px, i) => ({ year: 2027 + i, px }));
+  const kept = thinYearTicks(ticks, 2);
+  assert.equal(kept.at(-1).year, 2030);
+  for (let i = 1; i < kept.length; i++) assert.ok(kept[i].px - kept[i - 1].px >= 2 || i === kept.length - 1);
+});
+
+test('final year label stays inside the plot, clear of the right axis', () => {
+  const width = () => 20;
+  // Centred at 885 it would reach 895 > plotRight 894: right-align it to the plot edge.
+  const near = placeYearLabels(
+    [{ year: 2027, px: 72, label: '2027' }, { year: 2047, px: 862, label: "'47" }, { year: 2048, px: 885, label: "'48" }],
+    894,
+    width,
+  );
+  assert.deepEqual(near.at(-1), { year: 2048, px: 885, label: "'48", x: 894, anchor: 'end' });
+  // Right-aligning crowds '47 (its right edge 872 > 894 - 20 - 4 = 870): the interior label gives way.
+  assert.deepEqual(near.map((t) => t.label), ['2027', '', "'48"]);
+  // A final label that fits stays centred on its tick.
+  const far = placeYearLabels([{ year: 2027, px: 72, label: '2027' }, { year: 2040, px: 853, label: "'40" }], 894, width);
+  assert.deepEqual(far.map((t) => [t.x, t.anchor]), [[72, 'middle'], [853, 'middle']]);
+  // The first label is never removed.
+  const two = placeYearLabels([{ year: 2027, px: 860, label: '2027' }, { year: 2028, px: 890, label: "'28" }], 894, width);
+  assert.equal(two[0].label, '2027');
 });
