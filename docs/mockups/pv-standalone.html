@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Space PV Learning Curve</title>
+    <!-- Mockup: the Launch v1.5.2 stylesheet, unmodified (copied read-only from the Launch repo). -->
+    <link rel="stylesheet" href="launch-styles.css" />
+    <!-- Theme: a deploy sets the meta value; ?theme= overrides it during development. -->
+    <meta name="app-theme" content="standalone" />
+    <script>
+      document.documentElement.dataset.theme =
+        new URLSearchParams(location.search).get('theme') || document.querySelector('meta[name=app-theme]').content;
+    </script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap" />
+    <link rel="stylesheet" href="theme-ssl.css" />
+  </head>
+  <body>
+    <!-- Institutional shell: shown only by the SSL theme. Placeholder mark; no Stanford logos. -->
+    <div class="inst-header">
+      <div class="wordmark"><span class="mark">LAB<br />MARK</span>Sustainable Solutions Lab</div>
+      <nav class="inst-nav"><span>Research</span><span>People</span><span>Publications</span><span class="on">Tools</span><span>News</span></nav>
+      <span class="burger" aria-hidden="true">☰</span>
+    </div>
+    <!-- Same markup and class names as the Launch app; only wording, units and numbers differ. -->
+    <main>
+      <header>
+        <p class="eyebrow">Tools · Space energy economics</p>
+        <h1>Space PV Learning Curve Simulator</h1>
+        <details id="about" class="about">
+          <summary>About the model (Wright's Law)</summary>
+          <p class="lede">
+            Wright's Law: each time cumulative Space-PV production doubles, the modeled recurring manufacturing cost
+            per watt falls by the learning rate. <code>C(Q) = C₀ × (Q/Q₀)<sup>b</sup></code>, where
+            <code>b = log₂(1 − learning rate)</code>.
+          </p>
+        </details>
+      </header>
+
+      <section class="chart-panel" aria-label="Learning curve">
+        <div class="chart-head">
+          <p class="chart-title">Modeled recurring PV cost <span class="muted">· $/W left · $/kg right (250 W/kg)</span></p>
+          <div class="seg" role="group" aria-label="Axis scale">
+            <button id="scale-linear" type="button" aria-pressed="false">Linear</button>
+            <button id="scale-log" type="button" aria-pressed="true">Log–log</button>
+          </div>
+        </div>
+        <svg id="chart" role="img" aria-label="Modeled recurring Space-PV cost per watt versus cumulative production"></svg>
+
+        <div class="headline">
+          <div class="headline-main">
+            <p class="headline-label" id="per-kg-label">Modeled cost at 205 GW · $188/kg</p>
+            <p class="headline-value" id="per-kg">$0.75/W</p>
+          </div>
+          <p class="milestone-strip" id="milestone-strip">From $7.00/W at 200 MW · $1/W by 84.4 GW · 89.3% lower by 205 GW</p>
+        </div>
+        <a id="go-deeper-link" class="go-deeper-link" href="#deeper-heading">
+          <span class="go-deeper-title">Go deeper <span aria-hidden="true">↓</span></span>
+          <span class="go-deeper-preview">When could we reach a cost? · How sure is this?</span>
+        </a>
+        <details id="chart-help" class="disclosure">
+          <summary>How to read this chart</summary>
+          <p class="note">Dots mark each doubling of cumulative production (200 MW, 400 MW, 800 MW, …).</p>
+        </details>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="core" id="core" data-collapsed="true" aria-labelledby="core-heading">
+        <h2 class="section-title" id="core-heading">How does cost fall?</h2>
+        <div class="field">
+          <label for="lr-range">Expected learning rate (%)</label>
+          <div class="paired">
+            <input id="lr-range" type="range" min="0" max="50" step="0.1" value="20" />
+            <input id="lr-number" type="number" min="0" max="50" step="0.1" value="20" aria-label="Expected learning rate (%)" />
+          </div>
+        </div>
+        <div class="more-inputs-row">
+          <button id="more-inputs-toggle" class="linkbtn" type="button" aria-expanded="false" aria-controls="more-inputs">Starting cost, production shown, reset</button>
+          <span class="muted small" id="more-inputs-summary">$7.00/W · 205 GW</span>
+        </div>
+        <div id="more-inputs" class="more-inputs">
+          <div class="field">
+            <label for="starting-cost">Starting recurring cost, C₀ ($/W)</label>
+            <input id="starting-cost" type="number" min="0" step="any" value="7" />
+          </div>
+          <div class="field">
+            <label for="max-launches">Cumulative production shown: <output>205 GW</output></label>
+            <input id="max-launches" type="range" min="0" max="100" step="1" value="62" />
+          </div>
+          <details id="model-details" class="disclosure">
+            <summary>Model details</summary>
+            <dl class="readouts">
+              <div><dt>Starting experience, Q₀</dt><dd>200 MW</dd></div>
+              <div><dt>Specific power</dt><dd>250 W/kg</dd></div>
+              <div><dt>Progress ratio</dt><dd>80.0%</dd></div>
+              <div><dt>Exponent b</dt><dd>-0.3219</dd></div>
+              <div><dt>Cost at 205 GW</dt><dd>$0.75/W</dd></div>
+              <div><dt>Reduction from start</dt><dd>89.3%</dd></div>
+            </dl>
+          </details>
+          <button id="reset" type="button">Reset to defaults</button>
+        </div>
+      </section>
+
+      <aside class="deeper" aria-labelledby="deeper-heading">
+        <h2 class="section-title" id="deeper-heading" tabindex="-1">Go deeper</h2>
+        <div class="cards">
+          <button id="when-card" class="acard when" type="button" data-state="add" aria-expanded="false" aria-controls="when-editor">
+            <span class="card-add"><span class="plus">+ When?</span> <span class="promise">Pick a target cost and see roughly when it's reached</span></span>
+            <span class="card-result"><span class="card-k">When · $1/W</span> <span class="card-v">mid 2038</span> <span class="card-sub">at 84.4 GW</span></span>
+            <span class="card-error">Check input</span>
+          </button>
+          <button id="sure-card" class="acard sure" type="button" data-state="add" aria-expanded="false" aria-controls="sure-editor">
+            <span class="card-add"><span class="plus">+ How sure?</span> <span class="promise">See the chance of hitting it if learning is uncertain</span></span>
+            <span class="card-result"><span class="card-k">How sure</span> <span class="card-v">68%</span> <span class="card-sub">chance by 205 GW</span></span>
+            <span class="card-error">Check input</span>
+          </button>
+        </div>
+
+        <section class="editor when" id="when-editor" aria-labelledby="when-heading" hidden>
+          <div class="editor-head">
+            <h2 id="when-heading" tabindex="-1">When could we reach a cost?</h2>
+            <label class="switch"><input id="show-target" type="checkbox" checked aria-label="On: When could we reach a cost?" />On</label>
+          </div>
+          <div class="field" id="target-field">
+            <label for="target-cost">Target cost ($/W)</label>
+            <input id="target-cost" type="number" min="0" step="any" value="1" />
+          </div>
+          <dl class="readouts when-result">
+            <div><dt>Target cost</dt><dd>$1/W<span class="status">$250/kg</span></dd></div>
+            <div><dt>Target first achieved</dt><dd>84.4 GW</dd></div>
+            <div id="target-date-row"><dt>Modeled date</dt><dd>mid 2038</dd></div>
+          </dl>
+          <table class="calendar-table" id="milestone-table">
+            <caption class="sr-only">Milestone progression</caption>
+            <thead>
+              <tr><th scope="col">$/W</th><th scope="col">Cumulative</th><th scope="col">Modeled date</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">$5/W</th><td>569 MW</td><td>late 2027</td></tr>
+              <tr><th scope="row">$3/W</th><td>2.78 GW</td><td>early 2030</td></tr>
+              <tr><th scope="row">$2/W</th><td>9.80 GW</td><td>late 2032</td></tr>
+              <tr class="calendar-target"><th scope="row">Target ($1/W)</th><td>84.4 GW</td><td>mid 2038</td></tr>
+            </tbody>
+          </table>
+          <label class="switch"><input id="show-calendar" type="checkbox" checked aria-expanded="true" />Calendar dates</label>
+          <div class="calendar-field" id="calendar-field">
+            <div class="cadence-row">
+              <span><strong>Base production · from 2027</strong></span>
+              <button class="linkbtn" type="button" aria-expanded="false">Change</button>
+            </div>
+            <dl class="assumptions">
+              <dt>2027</dt><dd>≈2,500 satellite-equivalents (525 MW)</dd>
+              <dt>2028+</dt><dd>+45% a year, our illustrative growth, uncapped</dd>
+            </dl>
+            <p class="small muted">Modeled dates, not forecasts.</p>
+            <details class="disclosure">
+              <summary>Details</summary>
+              <p class="note">Scenarios count satellite-equivalents at ≈210 kW of Space PV each.</p>
+            </details>
+          </div>
+          <details id="more-analysis" class="disclosure">
+            <summary>More analysis</summary>
+            <dl class="readouts">
+              <div><dt>Additional production needed</dt><dd>84.2 GW</dd></div>
+              <div class="target-subsidy"><dt>Modeled cost above target</dt><dd>$38.2B</dd></div>
+            </dl>
+          </details>
+        </section>
+
+        <section class="editor sure" id="sure-editor" aria-labelledby="sure-heading" hidden>
+          <div class="editor-head">
+            <h2 id="sure-heading" tabindex="-1">How sure is this?</h2>
+            <label class="switch"><input id="show-mc" type="checkbox" checked aria-label="On: How sure is this?" />On</label>
+          </div>
+          <div class="field" id="mc-field">
+            <label for="lr-sd">Learning-rate uncertainty (± percentage points, 1σ)</label>
+            <input id="lr-sd" type="number" min="0" max="20" step="0.1" value="5" />
+            <p class="hint">Expected learning rate 20.0%. Approximate 1σ range: 15.0%–25.0% (±5.0 percentage points).</p>
+          </div>
+          <p class="mc-legend">
+            <span class="swatch median"></span> Median
+            <span class="swatch inner"></span> 25th–75th percentile
+            <span class="swatch outer"></span> 5th–95th percentile
+          </p>
+          <dl class="readouts">
+            <div class="mc-probability"><dt>Probability of reaching the target by 205 GW</dt><dd>68%<span class="status">Within the displayed 205 GW, under the assumed model</span></dd></div>
+          </dl>
+        </section>
+      </aside>
+    </main>
+    <footer class="inst-footer"><span>Prototype prepared for the Sustainable Solutions Lab · not an official Stanford page</span><span>Modeled costs and dates, not forecasts</span></footer>
+
+    <script>
+      // Mockup state, as the Launch app would set it: ?when=1&sure=1 (When editor open).
+      const q = new URLSearchParams(location.search);
+      const whenOn = q.get('when') === '1', sureOn = q.get('sure') === '1';
+      if (whenOn) { const c = document.getElementById('when-card'); c.dataset.state = 'active'; c.setAttribute('aria-expanded', 'true'); document.getElementById('when-editor').hidden = false; }
+      if (sureOn) document.getElementById('sure-card').dataset.state = 'active';
+
+      // V1 model: C(Q) = C0 (Q/Q0)^b. Base production: Q(t) = Q0 + R((1+g)^t - 1)/g from Jan 2027.
+      const C0 = 7, Q0 = 200, QMAX = 204800, LR = 0.2, SD = 0.05, WPK = 250, TARGET = 1, R = 525, G = 0.45;
+      const cost = (Q, lr = LR) => C0 * (Q / Q0) ** Math.log2(1 - lr);
+      const qAtYear = (y) => Q0 + R * ((1 + G) ** (y - 2027) - 1) / G;
+      const qTarget = Q0 * (TARGET / C0) ** (1 / Math.log2(1 - LR));
+      const fmtQ = (mw) => (mw >= 1000 ? `${+(mw / 1000).toPrecision(3)} GW` : `${Math.round(mw)} MW`);
+      const lr = { p5: LR + 1.645 * SD, p25: LR + 0.674 * SD, p75: LR - 0.674 * SD, p95: LR - 1.645 * SD };
+      const logTicks = (min, max) => { const t = []; for (let k = Math.floor(Math.log10(min)); k <= Math.ceil(Math.log10(max)); k++) for (const m of [1, 2, 5]) { const v = +(m * 10 ** k).toPrecision(6); if (v >= min && v <= max) t.push(v); } return t; };
+      const money = (v) => `$${v < 1 ? v.toFixed(1) : v.toLocaleString('en-US')}`;
+
+      // Launch chart.js geometry: same margins, narrow breakpoint, calendar top and height rule.
+      const MARGIN = { right: 72, bottom: 56, left: 72 }, TOP = 52, NARROW = 520;
+      function chartHeight(w, maxH = null) {
+        const base = Math.round(Math.min(Math.max(w * 0.6, 300), 440));
+        return maxH === null ? base : Math.max(base, Math.min(Math.floor(maxH), Math.round(w * 0.75)));
+      }
+      function draw(svg, height) {
+        const W = Math.round(svg.clientWidth), narrow = W < NARROW;
+        const H = height ?? chartHeight(W);
+        const L = MARGIN.left, Rt = W - MARGIN.right, B = H - MARGIN.bottom;
+        const lo = Math.min(sureOn ? cost(QMAX, lr.p5) : cost(QMAX), whenOn ? TARGET : Infinity), hi = C0;
+        const lx = (Q) => L + Math.log(Q / Q0) / Math.log(QMAX / Q0) * (Rt - L);
+        const ly = (c) => B - Math.log(c / lo) / Math.log(hi / lo) * (B - TOP);
+        const P = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join('');
+        const curve = (r) => Array.from({ length: 161 }, (_, i) => { const Q = Q0 * (QMAX / Q0) ** (i / 160); return [lx(Q), ly(cost(Q, r))]; });
+        let s = '<g class="grid">';
+        const xt = logTicks(Q0, QMAX).filter((t) => !narrow || Number.isInteger(Math.log10(t)));
+        const yt = logTicks(lo, hi);
+        s += xt.map((t) => `<line x1="${lx(t)}" x2="${lx(t)}" y1="${TOP}" y2="${B}"/>`).join('');
+        s += yt.map((t) => `<line x1="${L}" x2="${Rt}" y1="${ly(t)}" y2="${ly(t)}"/>`).join('') + '</g>';
+        if (sureOn) s += `<g class="mc-bands"><path class="band-outer" d="${P(curve(lr.p95))}${P(curve(lr.p5).reverse()).replace('M', 'L')}Z"/><path class="band-inner" d="${P(curve(lr.p75))}${P(curve(lr.p25).reverse()).replace('M', 'L')}Z"/></g>`;
+        else if (whenOn) { const pts = curve(LR).filter(([x]) => x <= lx(qTarget)).map(([x, y]) => [x, Math.min(y, ly(TARGET))]); s += `<g class="target-gap"><path d="${P(pts)}L${lx(qTarget)},${ly(TARGET)}L${L},${ly(TARGET)}Z"/></g>`; }
+        s += '<g class="axis">';
+        s += xt.map((t) => `<text x="${lx(t)}" y="${B + 20}" text-anchor="middle" class="tick-label">${fmtQ(t)}</text>`).join('');
+        s += yt.map((t) => `<text x="${L - 10}" y="${ly(t) + 4}" text-anchor="end" class="tick-label">${money(t)}</text>`).join('');
+        s += logTicks(lo * WPK, hi * WPK).map((t) => `<text x="${Rt + 10}" y="${ly(t / WPK) + 4}" class="tick-label">${money(t)}</text>`).join('');
+        s += `<line x1="${L}" x2="${Rt}" y1="${B}" y2="${B}" class="axis-line"/><line x1="${L}" x2="${L}" y1="${TOP}" y2="${B}" class="axis-line"/><line x1="${Rt}" x2="${Rt}" y1="${TOP}" y2="${B}" class="axis-line"/>`;
+        s += `<text x="${(L + Rt) / 2}" y="${H - 12}" text-anchor="middle" class="axis-title">Cumulative Space-PV production</text>`;
+        s += `<text x="${-(TOP + B) / 2}" y="18" transform="rotate(-90)" text-anchor="middle" class="axis-title">Recurring cost ($/W)</text>`;
+        s += `<text x="${(TOP + B) / 2}" y="${-(W - 18)}" transform="rotate(90)" text-anchor="middle" class="axis-title">Cost per kg ($/kg, 250 W/kg)</text></g>`;
+        // Calendar axis (Base), labels thinned like Launch: full year first, then 'YY.
+        s += `<g class="axis calendar-axis"><line x1="${L}" x2="${Rt}" y1="${TOP}" y2="${TOP}" class="axis-line"/>`;
+        let last = null;
+        for (let y = 2027; qAtYear(y) <= QMAX; y++) {
+          const x = lx(qAtYear(y)); s += `<line x1="${x}" x2="${x}" y1="${TOP - 6}" y2="${TOP}" class="axis-line"/>`;
+          if (last === null || x - last >= (narrow ? 30 : 36)) { s += `<text x="${x}" y="${TOP - 10}" text-anchor="middle" class="tick-label">${last === null ? y : `'${String(y).slice(-2)}`}</text>`; last = x; }
+        }
+        s += `<text x="${(L + Rt) / 2}" y="${TOP - 32}" text-anchor="middle" class="axis-title">Modeled calendar year (Base)</text></g>`;
+        s += `<path class="curve" d="${P(curve(LR))}"/>`;
+        if (whenOn) {
+          const ty = ly(TARGET), mx = lx(qTarget);
+          s += `<g class="target"><line x1="${L}" x2="${Rt}" y1="${ty}" y2="${ty}" class="target-line"/>`;
+          s += `<text x="${L + 6}" y="${ty + 15}" class="target-label">Target $1/W</text>`;
+          s += `<line x1="${mx}" x2="${mx}" y1="${ty}" y2="${B}" class="target-guide"/><circle cx="${mx}" cy="${ty}" r="5.5" class="target-marker"/>`;
+          s += `<text x="${mx - 8}" y="${B - 8}" text-anchor="end" class="target-label">${fmtQ(qTarget)}</text></g>`;
+        }
+        s += '<g class="doubling">' + Array.from({ length: 11 }, (_, k) => { const Q = Q0 * 2 ** k; return `<circle cx="${lx(Q)}" cy="${ly(cost(Q))}" r="4"/>`; }).join('') + '</g>';
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        svg.innerHTML = s;
+      }
+      // Launch main.js chartRoom(): on the desktop workspace, grow the chart into the panel's free height.
+      const svg = document.getElementById('chart');
+      const fit = () => {
+      draw(svg);
+      if (matchMedia('(min-width: 61rem) and (min-height: 700px)').matches) {
+        const panel = svg.closest('.chart-panel'), cs = getComputedStyle(panel);
+        const kids = [...panel.children].filter((c) => c.getClientRects().length);
+        const span = kids.at(-1).getBoundingClientRect().bottom - kids[0].getBoundingClientRect().top;
+        const inner = panel.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        draw(svg, chartHeight(svg.clientWidth, svg.getBoundingClientRect().height + inner - span - 2));
+      }
+      };
+      fit();
+      // Web fonts (SSL theme) change text metrics, so fit again once they have loaded.
+      document.fonts.ready.then(fit);
+    </script>
+  </body>
+</html>

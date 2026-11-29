@@ -1,0 +1,10 @@
+{
+  "name": "space-pv-learning-curve",
+  "version": "1.0.0",
+  "description": "Browser-only Wright's Law learning curve simulator for recurring Space-PV manufacturing cost",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
